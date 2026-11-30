@@ -46,13 +46,12 @@ const Manager = () => {
     }
 
     const showPassword = () => {
-        alert("show the password");
         if (ref.current.src.includes("eyecross.png")) {
-            ref.current.src = "../icons/eye.png";
+            ref.current.src = "/icons/eye.png";
             passwordRef.current.type = "text"
         }
         else {
-            ref.current.src = "../icons/eyecross.png";
+            ref.current.src = "/icons/eyecross.png";
             passwordRef.current.type = "password"
         }
     }
@@ -63,10 +62,12 @@ const Manager = () => {
             return;
         }
 
-        await fetch("http://localhost:3000/", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: form.id})})
+        const id = form.id || uuidv4();
+
+        await fetch("http://localhost:3000/", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: form.id })})
         
-        setPasswordArray([...passwordArray, { ...form, id: uuidv4() }])
-        await fetch("http://localhost:3000/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, id: uuidv4() })})
+        setPasswordArray([...passwordArray.filter(item => item.id !== id), { ...form, id }])
+        await fetch("http://localhost:3000/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, id })})
         // localStorage.setItem("passwords", JSON.stringify([...passwordArray, { ...form, id: uuidv4() }]))
         // console.log([...passwordArray, { ...form, id: uuidv4() }]);
 
@@ -241,7 +242,6 @@ const Manager = () => {
                                         </td>
                                         <td className="text-center border border-white py-2 justify-center">
                                             <span className='cursor-pointer mx-1' onClick={() => { editPassword(item.id) }}>
-                                                <script src="https://cdn.lordicon.com/lordicon.js"></script>
                                                 <lord-icon
                                                     src="https://cdn.lordicon.com/gwlusjdu.json"
                                                     trigger="hover"
@@ -249,7 +249,6 @@ const Manager = () => {
                                                 </lord-icon>
                                             </span>
                                             <span className='cursor-pointer mx-1' onClick={() => { deletePassword(item.id) }}>
-                                                <script src="https://cdn.lordicon.com/lordicon.js"></script>
                                                 <lord-icon
                                                     src="https://cdn.lordicon.com/skkahier.json"
                                                     trigger="hover"
