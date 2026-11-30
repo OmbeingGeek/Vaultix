@@ -108,24 +108,35 @@ const Manager = () => {
         }
 
         const id = form.id || uuidv4();
+        const isEditing = Boolean(form.id);
 
-        // Delete old version (if editing) then POST the new/updated entry
-        await fetch('http://localhost:3000/', {
-            method:  'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ id: form.id }),
-        });
-
-        setPasswordArray(prev => [
-            ...prev.filter(item => item.id !== id),
-            { ...form, id },
-        ]);
-
-        await fetch('http://localhost:3000/', {
-            method:  'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ ...form, id }),
-        });
+        if (isEditing) {
+            // UPDATE: delete the old record then insert the updated one with the same id.
+            // This only happens on explicit Save — a reload before this point leaves
+            // the original MongoDB document completely untouched.
+            await fetch('http://localhost:3000/', {
+                method:  'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ id }),
+            });
+            await fetch('http://localhost:3000/', {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ ...form, id }),
+            });
+            // Replace the matching row in-place (preserve order)
+            setPasswordArray(prev =>
+                prev.map(item => item.id === id ? { ...form, id } : item)
+            );
+        } else {
+            // INSERT: brand-new entry
+            await fetch('http://localhost:3000/', {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ ...form, id }),
+            });
+            setPasswordArray(prev => [...prev, { ...form, id }]);
+        }
 
         setform({ site: '', username: '', password: '' });
         setGeneratedPwd('');
@@ -133,7 +144,7 @@ const Manager = () => {
         if (passwordRef.current) passwordRef.current.type = 'password';
         if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
 
-        notify('🚀 Password Saved!');
+        notify(isEditing ? '✏️ Password Updated!' : '🚀 Password Saved!');
     };
 
     const deletePassword = async (id) => {
@@ -150,11 +161,22 @@ const Manager = () => {
     const editPassword = (id) => {
         const entry = passwordArray.find(i => i.id === id);
         if (!entry) return;
+        // Populate form for editing — do NOT touch passwordArray or backend.
+        // The original record stays safely in MongoDB; it is only replaced
+        // when the user explicitly clicks Save.
         setform({ ...entry, id });
-        setPasswordArray(prev => prev.filter(item => item.id !== id));
-        // Reveal password in input while editing
+        setGeneratedPwd('');
+        // Reveal password so the user can see/edit it
         if (passwordRef.current) passwordRef.current.type = 'text';
         if (eyeRef.current)      eyeRef.current.src       = '/icons/eyecross.png';
+    };
+
+    // Cancel an in-progress edit — restores a blank form without touching MongoDB.
+    const cancelEdit = () => {
+        setform({ site: '', username: '', password: '' });
+        setGeneratedPwd('');
+        if (passwordRef.current) passwordRef.current.type = 'password';
+        if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
     };
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -203,6 +225,20 @@ const Manager = () => {
                 <p className="text-green-900 text-lg text-center">My own Password Manager</p>
 
                 {/* ── Form ── */}
+                {/* Editing banner — only shown when a row is being edited */}
+                {form.id && (
+                    <div className="mx-4 mt-3 flex items-center gap-3 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-2 text-sm text-yellow-800">
+                        <span>✏️ Editing entry — original record is safe until you click <strong>Save</strong>.</span>
+                        <button
+                            type="button"
+                            onClick={cancelEdit}
+                            className="ml-auto shrink-0 rounded-full border border-yellow-400 bg-white px-3 py-0.5 text-xs font-semibold text-yellow-700 hover:bg-yellow-100"
+                        >
+                            ✕ Cancel Edit
+                        </button>
+                    </div>
+                )}
+
                 <div className="text-black flex flex-col p-4 gap-6 items-center">
                     <input
                         value={form.site}
@@ -215,27 +251,31 @@ const Manager = () => {
                         autoComplete="off"
                     />
 
-                    <div className="flex flex-col md:flex-row w-full justify-between gap-6">
+                    {/* Username + Password row — items-start prevents cross-axis stretch */}
+                    <div className="flex flex-col md:flex-row w-full items-start gap-4">
+
+                        {/* Username — flex-1 min-w-0 so it shares space without overflowing */}
                         <input
                             value={form.username}
                             onChange={handleChange}
                             placeholder="Enter Username"
-                            className="rounded-full border border-green-500 w-full p-4 py-1"
+                            className="rounded-full border border-green-500 flex-1 min-w-0 w-full md:w-auto p-4 py-1 h-9"
                             type="text"
                             name="username"
                             id="username"
                             autoComplete="off"
                         />
 
-                        {/* Password field + eye toggle */}
-                        <div className="relative flex-1 flex flex-col gap-1">
+                        {/* Password column — fixed width, shrink-0 so the badge below never
+                            pushes the username input sideways or increases its height */}
+                        <div className="shrink-0 w-full md:w-64 flex flex-col gap-1">
                             <div className="relative">
                                 <input
                                     ref={passwordRef}
                                     value={form.password}
                                     onChange={handleChange}
                                     placeholder="Enter Password"
-                                    className="rounded-full border border-green-500 w-full p-4 py-1 pr-10"
+                                    className="rounded-full border border-green-500 w-full p-4 py-1 pr-10 h-9"
                                     type="password"
                                     name="password"
                                     id="password"
@@ -255,9 +295,10 @@ const Manager = () => {
                                 </span>
                             </div>
 
-                            {/* Live strength badge (shows while typing) */}
+                            {/* Strength badge — lives *below* the input inside the password
+                                column, so it never affects the username input's height */}
                             {form.password && (
-                                <div className="pl-4">
+                                <div className="pl-3">
                                     <StrengthBadge
                                         password={form.password}
                                         site={form.site}
@@ -321,6 +362,7 @@ const Manager = () => {
                         onCopy={copyText}
                         onEdit={editPassword}
                         onDelete={deletePassword}
+                        editingId={form.id || null}
                     />
                 </div>
             </div>

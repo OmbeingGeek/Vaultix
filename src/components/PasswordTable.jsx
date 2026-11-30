@@ -9,8 +9,9 @@ import StrengthBadge from './StrengthBadge';
  *   onCopy       (text: string) => void
  *   onEdit       (id: string)   => void
  *   onDelete     (id: string)   => void
+ *   editingId    {string|null}  — id of the entry currently loaded in the form
  */
-export default function PasswordTable({ entries, onCopy, onEdit, onDelete }) {
+export default function PasswordTable({ entries, onCopy, onEdit, onDelete, editingId }) {
     if (!entries || entries.length === 0) return null;
 
     return (
@@ -26,10 +27,16 @@ export default function PasswordTable({ entries, onCopy, onEdit, onDelete }) {
                     </tr>
                 </thead>
                 <tbody className="bg-green-50 divide-y divide-green-100">
-                    {entries.map((item) => (
+                    {entries.map((item) => {
+                        const isEditing = item.id === editingId;
+                        return (
                         <tr
                             key={item.id}
-                            className="hover:bg-green-100 transition-colors duration-100"
+                            className={`transition-colors duration-100 ${
+                                isEditing
+                                    ? 'bg-yellow-50 ring-1 ring-inset ring-yellow-300'
+                                    : 'hover:bg-green-100'
+                            }`}
                         >
                             {/* Site */}
                             <td className="px-3 py-1.5 max-w-[180px]">
@@ -78,11 +85,11 @@ export default function PasswordTable({ entries, onCopy, onEdit, onDelete }) {
 
                             {/* Actions */}
                             <td className="px-3 py-1.5 text-center whitespace-nowrap">
-                                {/* Edit */}
+                                {/* Edit — dimmed while this row is being edited */}
                                 <span
-                                    className="cursor-pointer mx-1 inline-flex"
-                                    onClick={() => onEdit(item.id)}
-                                    title="Edit"
+                                    className={`mx-1 inline-flex ${isEditing ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
+                                    onClick={() => !isEditing && onEdit(item.id)}
+                                    title={isEditing ? 'Currently editing…' : 'Edit'}
                                 >
                                     <lord-icon
                                         src="https://cdn.lordicon.com/gwlusjdu.json"
@@ -104,7 +111,8 @@ export default function PasswordTable({ entries, onCopy, onEdit, onDelete }) {
                                 </span>
                             </td>
                         </tr>
-                    ))}
+                        );
+                    })}
                 </tbody>
             </table>
         </div>
