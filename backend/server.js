@@ -1,51 +1,57 @@
-const express = require('express');
-const dotenv = require('dotenv')
+require('dotenv').config();
+
+const express      = require('express');
 const { MongoClient } = require('mongodb');
-const bodyparser = require('body-parser')
-const cors = require('cors')
+const cors         = require('cors');
+const cookieParser = require('cookie-parser');
 
-dotenv.config()
+const authRoutes      = require('./routes/auth');
+const passwordRoutes  = require('./routes/passwords');
 
+const app  = express();
+const PORT = process.env.PORT || 3000;
 
-const url = 'mongodb://localhost:27017';
-const client = new MongoClient(url);
+// ── CORS — allow the React dev server to send cookies ─────────────────────────
+app.use(cors({
+    origin:      process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    credentials: true,                       // required for HttpOnly cookies
+}));
 
-const dbName = 'vaultix';
-const app = express();
+app.use(express.json());
+app.use(cookieParser());
 
-const port = 3000;
-app.use(bodyparser.json())
-app.use(cors())
+// ── MongoDB connection ─────────────────────────────────────────────────────────
+const client = new MongoClient(process.env.MONGODB_URI || 'mongodb://localhost:27017');
 
-client.connect();
+async function start() {
+    await client.connect();
+    const db = client.db('vaultix');
+    console.log('✅ Connected to MongoDB');
 
-//Get all the passwords
-app.get('/', async (req,res)=>{
-    const db = client.db(dbName);
-    const collection = db.collection('passwords');
-    const findResult = await collection.find({}).toArray();
-    res.json(findResult);
-})
+    // Indexes — safe to call repeatedly (idempotent)
+    await db.collection('users').createIndex({ email: 1 }, { unique: true });
+    await db.collection('passwords').createIndex({ userId: 1 });
 
-//Save a Password
-app.post('/', async (req,res)=>{
-    const password = req.body;
-    const db = client.db(dbName);
-    const collection = db.collection('passwords');
-    const findResult = await collection.insertOne(password);
-    res.send({success : true, result: findResult});
-})
+    // Expose db to route handlers via app.locals
+    app.locals.db = db;
 
-//Delete a password
-app.delete('/', async (req,res)=>{
-    const password = req.body;
-    const db = client.db(dbName);
-    const collection = db.collection('passwords');
-    const findResult = await collection.deleteOne(password);
-    res.send({success : true, result: findResult});
-})
+    // ── Routes ────────────────────────────────────────────────────────────────
+    app.use('/api/auth',      authRoutes);
+    app.use('/api/passwords', passwordRoutes);
 
-app.listen(port,()=>{
-    console.log(`Example app listening on http://localhost:${port}`);
-    
-})
+    // Legacy root routes kept for backwards-compat during transition
+    // (can be removed once frontend is fully updated)
+    app.get('/', async (_req, res) => {
+        const all = await db.collection('passwords').find({}).toArray();
+        res.json(all);
+    });
+
+    app.listen(PORT, () =>
+        console.log(`🚀 VaultIX backend running on http://localhost:${PORT}`)
+    );
+}
+
+start().catch(err => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+});

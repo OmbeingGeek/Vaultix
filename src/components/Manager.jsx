@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ToastContainer, toast, Bounce } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { v4 as uuidv4 } from 'uuid';
@@ -8,24 +8,28 @@ import StrengthBadge        from './StrengthBadge';
 import VaultSearchBar       from './VaultSearchBar';
 import PasswordTable        from './PasswordTable';
 
-// ─── Toast helper ────────────────────────────────────────────────────────────
+const API = 'http://localhost:3000/api/passwords';
+
+// ── Toast helper ──────────────────────────────────────────────────────────────
 const notify = (msg) =>
     toast(msg, {
-        position:        'top-right',
-        autoClose:       5000,
-        hideProgressBar: false,
-        closeOnClick:    true,
-        pauseOnHover:    true,
-        draggable:       true,
-        theme:           'dark',
-        transition:      Bounce,
+        position: 'top-right', autoClose: 5000, hideProgressBar: false,
+        closeOnClick: true, pauseOnHover: true, draggable: true,
+        theme: 'dark', transition: Bounce,
     });
 
-// ─── Manager ─────────────────────────────────────────────────────────────────
-const Manager = () => {
-    // ── Refs ──────────────────────────────────────────────────────────────────
-    const eyeRef      = useRef();   // <img> for eye-toggle icon
-    const passwordRef = useRef();   // password <input> element
+// ── Authenticated fetch — auto-redirects on 401 ───────────────────────────────
+async function apiFetch(url, options = {}, onUnauthorized) {
+    const res = await fetch(url, { ...options, credentials: 'include' });
+    if (res.status === 401) { onUnauthorized?.(); return null; }
+    return res;
+}
+
+// ── Manager ───────────────────────────────────────────────────────────────────
+const Manager = ({ onLogout }) => {
+    // ── Refs ─────────────────────────────────────────────────────────────────
+    const eyeRef      = useRef();
+    const passwordRef = useRef();
 
     // ── Form state ────────────────────────────────────────────────────────────
     const [form, setform] = useState({ site: '', username: '', password: '' });
@@ -34,28 +38,33 @@ const Manager = () => {
     const [passwordArray, setPasswordArray] = useState([]);
 
     // ── Generator state ───────────────────────────────────────────────────────
-    // `generatedPwd` tracks whether the current password in `form` was produced
-    // by the generator — determines Copy enabled state and Clear behaviour.
     const [generatedPwd, setGeneratedPwd] = useState('');
 
     // ── Search state (never logged / never in URL) ────────────────────────────
-    const [searchQuery,     setSearchQuery]     = useState('');
-    const [matchPasswords,  setMatchPasswords]  = useState(false);
+    const [searchQuery,    setSearchQuery]    = useState('');
+    const [matchPasswords, setMatchPasswords] = useState(false);
+
+    // ── 401 handler: wipe all sensitive state and return to Auth view ─────────
+    const handleUnauthorized = useCallback(() => {
+        setPasswordArray([]);
+        setform({ site: '', username: '', password: '' });
+        setGeneratedPwd('');
+        setSearchQuery('');
+        setMatchPasswords(false);
+        onLogout();
+    }, [onLogout]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Backend helpers
     // ─────────────────────────────────────────────────────────────────────────
-    const getPasswords = async () => {
-        try {
-            const req  = await fetch('http://localhost:3000/');
-            const data = await req.json();
-            setPasswordArray(data);
-        } catch {
-            // Backend not reachable — silently continue with empty vault
-        }
-    };
+    const getPasswords = useCallback(async () => {
+        const res = await apiFetch(API, {}, handleUnauthorized);
+        if (!res) return;
+        const data = await res.json();
+        setPasswordArray(data);
+    }, [handleUnauthorized]);
 
-    useEffect(() => { getPasswords(); }, []);
+    useEffect(() => { getPasswords(); }, [getPasswords]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Form handlers
@@ -63,24 +72,19 @@ const Manager = () => {
     const handleChange = (e) =>
         setform({ ...form, [e.target.name]: e.target.value });
 
-    // Eye toggle (show / hide password input)
     const showPassword = () => {
         if (eyeRef.current.src.includes('eyecross.png')) {
-            eyeRef.current.src          = '/icons/eye.png';
-            passwordRef.current.type    = 'text';
+            eyeRef.current.src       = '/icons/eye.png';
+            passwordRef.current.type = 'text';
         } else {
-            eyeRef.current.src          = '/icons/eyecross.png';
-            passwordRef.current.type    = 'password';
+            eyeRef.current.src       = '/icons/eyecross.png';
+            passwordRef.current.type = 'password';
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Generator callbacks (wired from PasswordGeneratorBar)
-    // ─────────────────────────────────────────────────────────────────────────
     const handleGenerate = (pwd) => {
         setform(f => ({ ...f, password: pwd }));
         setGeneratedPwd(pwd);
-        // Reveal the password so the user can see what was generated
         if (passwordRef.current) passwordRef.current.type = 'text';
         if (eyeRef.current)      eyeRef.current.src       = '/icons/eyecross.png';
     };
@@ -88,13 +92,19 @@ const Manager = () => {
     const handleClear = () => {
         setform(f => ({ ...f, password: '' }));
         setGeneratedPwd('');
-        // Reset eye icon to hidden state
+        if (passwordRef.current) passwordRef.current.type = 'password';
+        if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
+    };
+
+    const resetFormToBlank = () => {
+        setform({ site: '', username: '', password: '' });
+        setGeneratedPwd('');
         if (passwordRef.current) passwordRef.current.type = 'password';
         if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
     };
 
     // ─────────────────────────────────────────────────────────────────────────
-    // CRUD operations
+    // CRUD — all calls use credentials: "include" via apiFetch
     // ─────────────────────────────────────────────────────────────────────────
     const copyText = (text) => {
         navigator.clipboard.writeText(text);
@@ -107,80 +117,62 @@ const Manager = () => {
             return;
         }
 
-        const id = form.id || uuidv4();
+        const id        = form.id || uuidv4();
         const isEditing = Boolean(form.id);
+        const payload   = { site: form.site, username: form.username, password: form.password };
 
         if (isEditing) {
-            // UPDATE: delete the old record then insert the updated one with the same id.
-            // This only happens on explicit Save — a reload before this point leaves
-            // the original MongoDB document completely untouched.
-            await fetch('http://localhost:3000/', {
-                method:  'DELETE',
+            // UPDATE via PUT /api/passwords/:id
+            const res = await apiFetch(`${API}/${id}`, {
+                method:  'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ id }),
-            });
-            await fetch('http://localhost:3000/', {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ ...form, id }),
-            });
-            // Replace the matching row in-place (preserve order)
+                body:    JSON.stringify(payload),
+            }, handleUnauthorized);
+            if (!res?.ok) { notify('❌ Failed to update'); return; }
+
             setPasswordArray(prev =>
-                prev.map(item => item.id === id ? { ...form, id } : item)
+                prev.map(item => item.id === id ? { ...item, ...payload } : item)
             );
+            notify('✏️ Password Updated!');
         } else {
-            // INSERT: brand-new entry
-            await fetch('http://localhost:3000/', {
+            // INSERT via POST /api/passwords
+            const res = await apiFetch(API, {
                 method:  'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ ...form, id }),
-            });
-            setPasswordArray(prev => [...prev, { ...form, id }]);
+                body:    JSON.stringify({ id, ...payload }),
+            }, handleUnauthorized);
+            if (!res?.ok) { notify('❌ Failed to save'); return; }
+
+            setPasswordArray(prev => [...prev, { id, ...payload }]);
+            notify('🚀 Password Saved!');
         }
 
-        setform({ site: '', username: '', password: '' });
-        setGeneratedPwd('');
-        // Reset eye to hidden after save
-        if (passwordRef.current) passwordRef.current.type = 'password';
-        if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
-
-        notify(isEditing ? '✏️ Password Updated!' : '🚀 Password Saved!');
+        resetFormToBlank();
     };
 
     const deletePassword = async (id) => {
         if (!confirm('Do you really want to delete this?')) return;
+        const res = await apiFetch(`${API}/${id}`, {
+            method: 'DELETE',
+        }, handleUnauthorized);
+        if (!res?.ok) { notify('❌ Failed to delete'); return; }
         setPasswordArray(prev => prev.filter(item => item.id !== id));
-        await fetch('http://localhost:3000/', {
-            method:  'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body:    JSON.stringify({ id }),
-        });
         notify('🚀 Successfully Deleted!');
     };
 
     const editPassword = (id) => {
         const entry = passwordArray.find(i => i.id === id);
         if (!entry) return;
-        // Populate form for editing — do NOT touch passwordArray or backend.
-        // The original record stays safely in MongoDB; it is only replaced
-        // when the user explicitly clicks Save.
         setform({ ...entry, id });
         setGeneratedPwd('');
-        // Reveal password so the user can see/edit it
         if (passwordRef.current) passwordRef.current.type = 'text';
         if (eyeRef.current)      eyeRef.current.src       = '/icons/eyecross.png';
     };
 
-    // Cancel an in-progress edit — restores a blank form without touching MongoDB.
-    const cancelEdit = () => {
-        setform({ site: '', username: '', password: '' });
-        setGeneratedPwd('');
-        if (passwordRef.current) passwordRef.current.type = 'password';
-        if (eyeRef.current)      eyeRef.current.src       = '/icons/eye.png';
-    };
+    const cancelEdit = () => resetFormToBlank();
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Live search filter (purely in-memory, never logged)
+    // Live search filter
     // ─────────────────────────────────────────────────────────────────────────
     const filteredEntries = (() => {
         if (!searchQuery.trim()) return passwordArray;
@@ -199,20 +191,12 @@ const Manager = () => {
     return (
         <>
             <ToastContainer
-                position="top-right"
-                autoClose={5000}
-                hideProgressBar={false}
-                newestOnTop={false}
-                closeOnClick
-                rtl={false}
-                pauseOnFocusLoss
-                draggable
-                pauseOnHover
-                theme="dark"
-                transition={Bounce}
+                position="top-right" autoClose={5000} hideProgressBar={false}
+                newestOnTop={false} closeOnClick rtl={false}
+                pauseOnFocusLoss draggable pauseOnHover theme="dark" transition={Bounce}
             />
 
-            {/* Background — from bg.ibelick.com */}
+            {/* Background */}
             <div className="absolute top-0 z-[-2] h-screen w-max bg-green-50 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))]" />
 
             <div className="p-3 md:mycontainer">
@@ -224,8 +208,7 @@ const Manager = () => {
                 </h1>
                 <p className="text-green-900 text-lg text-center">My own Password Manager</p>
 
-                {/* ── Form ── */}
-                {/* Editing banner — only shown when a row is being edited */}
+                {/* ── Editing banner ── */}
                 {form.id && (
                     <div className="mx-4 mt-3 flex items-center gap-3 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-2 text-sm text-yellow-800">
                         <span>✏️ Editing entry — original record is safe until you click <strong>Save</strong>.</span>
@@ -239,71 +222,42 @@ const Manager = () => {
                     </div>
                 )}
 
+                {/* ── Form ── */}
                 <div className="text-black flex flex-col p-4 gap-6 items-center">
                     <input
-                        value={form.site}
-                        onChange={handleChange}
+                        value={form.site} onChange={handleChange}
                         placeholder="Enter Website URL"
                         className="rounded-full border border-green-500 w-full p-4 py-1"
-                        type="text"
-                        name="site"
-                        id="site"
-                        autoComplete="off"
+                        type="text" name="site" id="site" autoComplete="off"
                     />
 
-                    {/* Username + Password row — items-start prevents cross-axis stretch */}
+                    {/* Username + Password row */}
                     <div className="flex flex-col md:flex-row w-full items-start gap-4">
-
-                        {/* Username — flex-1 min-w-0 so it shares space without overflowing */}
                         <input
-                            value={form.username}
-                            onChange={handleChange}
+                            value={form.username} onChange={handleChange}
                             placeholder="Enter Username"
                             className="rounded-full border border-green-500 flex-1 min-w-0 w-full md:w-auto p-4 py-1 h-9"
-                            type="text"
-                            name="username"
-                            id="username"
-                            autoComplete="off"
+                            type="text" name="username" id="username" autoComplete="off"
                         />
 
-                        {/* Password column — fixed width, shrink-0 so the badge below never
-                            pushes the username input sideways or increases its height */}
                         <div className="shrink-0 w-full md:w-64 flex flex-col gap-1">
                             <div className="relative">
                                 <input
-                                    ref={passwordRef}
-                                    value={form.password}
-                                    onChange={handleChange}
+                                    ref={passwordRef} value={form.password} onChange={handleChange}
                                     placeholder="Enter Password"
                                     className="rounded-full border border-green-500 w-full p-4 py-1 pr-10 h-9"
-                                    type="password"
-                                    name="password"
-                                    id="password"
-                                    autoComplete="new-password"
+                                    type="password" name="password" id="password" autoComplete="new-password"
                                 />
-                                <span
-                                    className="absolute right-[3px] top-[4px] cursor-pointer"
-                                    onClick={showPassword}
-                                >
-                                    <img
-                                        ref={eyeRef}
-                                        width={26}
-                                        src="/icons/eye.png"
-                                        alt="toggle password visibility"
-                                        className="p-1"
-                                    />
+                                <span className="absolute right-[3px] top-[4px] cursor-pointer" onClick={showPassword}>
+                                    <img ref={eyeRef} width={26} src="/icons/eye.png"
+                                        alt="toggle password visibility" className="p-1" />
                                 </span>
                             </div>
-
-                            {/* Strength badge — lives *below* the input inside the password
-                                column, so it never affects the username input's height */}
                             {form.password && (
                                 <div className="pl-3">
                                     <StrengthBadge
-                                        password={form.password}
-                                        site={form.site}
-                                        username={form.username}
-                                        showHints
+                                        password={form.password} site={form.site}
+                                        username={form.username} showHints
                                     />
                                 </div>
                             )}
@@ -312,11 +266,8 @@ const Manager = () => {
 
                     {/* Generator bar */}
                     <PasswordGeneratorBar
-                        onGenerate={handleGenerate}
-                        onClear={handleClear}
-                        hasPassword={!!form.password}
-                        currentPassword={form.password}
-                        length={16}
+                        onGenerate={handleGenerate} onClear={handleClear}
+                        hasPassword={!!form.password} currentPassword={form.password} length={16}
                     />
 
                     {/* Save button */}
@@ -324,10 +275,7 @@ const Manager = () => {
                         onClick={savePassword}
                         className="flex justify-center items-center gap-2 bg-green-400 hover:bg-green-300 rounded-full px-8 py-2 w-fit border border-green-900"
                     >
-                        <lord-icon
-                            src="https://cdn.lordicon.com/jgnvfzqg.json"
-                            trigger="hover"
-                        />
+                        <lord-icon src="https://cdn.lordicon.com/jgnvfzqg.json" trigger="hover" />
                         Save
                     </button>
                 </div>
@@ -336,17 +284,14 @@ const Manager = () => {
                 <div className="passwords">
                     <h2 className="font-bold text-2xl py-4">Your Passwords</h2>
 
-                    {/* Search bar (always visible once vault loaded) */}
                     {passwordArray.length > 0 && (
                         <VaultSearchBar
-                            query={searchQuery}
-                            onQueryChange={setSearchQuery}
+                            query={searchQuery} onQueryChange={setSearchQuery}
                             matchPasswords={matchPasswords}
                             onToggleMatch={() => setMatchPasswords(m => !m)}
                         />
                     )}
 
-                    {/* Empty states */}
                     {passwordArray.length === 0 && (
                         <div className="text-gray-500 text-sm">No passwords to show</div>
                     )}
@@ -356,12 +301,9 @@ const Manager = () => {
                         </div>
                     )}
 
-                    {/* Table */}
                     <PasswordTable
-                        entries={filteredEntries}
-                        onCopy={copyText}
-                        onEdit={editPassword}
-                        onDelete={deletePassword}
+                        entries={filteredEntries} onCopy={copyText}
+                        onEdit={editPassword} onDelete={deletePassword}
                         editingId={form.id || null}
                     />
                 </div>
