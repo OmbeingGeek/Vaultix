@@ -44,7 +44,7 @@ export default function PasswordGeneratorBar({
     };
 
     const btnBase =
-        'px-4 py-1 rounded-full text-sm font-semibold border transition-colors duration-150';
+        'px-4 py-1 rounded-full text-sm font-semibold border transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed';
 
     return (
         <div className="flex gap-2 flex-wrap justify-center mt-1">

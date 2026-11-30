@@ -215,7 +215,7 @@ const Manager = ({ onLogout }) => {
                         <button
                             type="button"
                             onClick={cancelEdit}
-                            className="ml-auto shrink-0 rounded-full border border-yellow-400 bg-white px-3 py-0.5 text-xs font-semibold text-yellow-700 hover:bg-yellow-100"
+                            className="cursor-pointer ml-auto shrink-0 rounded-full border border-yellow-400 bg-white px-3 py-0.5 text-xs font-semibold text-yellow-700 hover:bg-yellow-100"
                         >
                             ✕ Cancel Edit
                         </button>
@@ -273,7 +273,7 @@ const Manager = ({ onLogout }) => {
                     {/* Save button */}
                     <button
                         onClick={savePassword}
-                        className="flex justify-center items-center gap-2 bg-green-400 hover:bg-green-300 rounded-full px-8 py-2 w-fit border border-green-900"
+                        className="cursor-pointer flex justify-center items-center gap-2 bg-green-400 hover:bg-green-300 rounded-full px-8 py-2 w-fit border border-green-900"
                     >
                         <lord-icon src="https://cdn.lordicon.com/jgnvfzqg.json" trigger="hover" />
                         Save

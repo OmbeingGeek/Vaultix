@@ -35,7 +35,7 @@ export default function VaultSearchBar({ query, onQueryChange, matchPasswords, o
                     <button
                         type="button"
                         onClick={() => onQueryChange('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+                        className="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
                         title="Clear search"
                     >
                         ✕
@@ -47,7 +47,7 @@ export default function VaultSearchBar({ query, onQueryChange, matchPasswords, o
             <label className="flex items-center gap-2 cursor-pointer select-none text-sm text-gray-700 whitespace-nowrap">
                 <span
                     onClick={onToggleMatch}
-                    className={`relative inline-flex items-center w-9 h-5 rounded-full border transition-colors duration-200 ${
+                    className={`cursor-pointer relative inline-flex items-center w-9 h-5 rounded-full border transition-colors duration-200 ${
                         matchPasswords ? 'bg-green-500 border-green-600' : 'bg-gray-200 border-gray-300'
                     }`}
                 >

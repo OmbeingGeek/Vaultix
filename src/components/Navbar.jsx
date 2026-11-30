@@ -56,7 +56,7 @@ const Navbar = ({ user, onLogout }) => {
                             {/* Logout button */}
                             <button
                                 onClick={handleLogout}
-                                className="text-white bg-red-600 hover:bg-red-500 rounded-full flex items-center gap-1.5 px-3 py-1 text-sm font-semibold ring-white ring-1 transition-colors"
+                                className="cursor-pointer text-white bg-red-600 hover:bg-red-500 rounded-full flex items-center gap-1.5 px-3 py-1 text-sm font-semibold ring-white ring-1 transition-colors"
                                 title="Sign out"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none"
@@ -68,11 +68,16 @@ const Navbar = ({ user, onLogout }) => {
                             </button>
                         </>
                     ) : (
-                        /* GitHub button (shown when signed out / on auth screen) */
-                        <button className="text-white bg-green-700 my-5 mx-2 rounded-full flex justify-center items-center ring-white ring-1">
+                        /* GitHub link (shown when signed out / on auth screen) */
+                        <a
+                            href="https://github.com/OmbeingGeek/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="cursor-pointer text-white bg-green-700 hover:bg-green-600 my-5 mx-2 rounded-full flex justify-center items-center ring-white ring-1 transition-colors"
+                        >
                             <img className="invert w-10 p-1" src="/icons/github.png" alt="GitHub logo" />
                             <span className="font-bold px-2">GitHub</span>
-                        </button>
+                        </a>
                     )}
                 </div>
             </div>

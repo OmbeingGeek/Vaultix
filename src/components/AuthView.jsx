@@ -97,7 +97,7 @@ export default function AuthView({ onAuth }) {
                             key={m}
                             type="button"
                             onClick={() => { setMode(m); reset(); }}
-                            className={`flex-1 py-1.5 text-sm font-semibold transition-colors ${
+                            className={`cursor-pointer flex-1 py-1.5 text-sm font-semibold transition-colors ${
                                 mode === m
                                     ? 'bg-green-500 text-white'
                                     : 'text-green-700 hover:bg-green-50'
@@ -137,7 +137,7 @@ export default function AuthView({ onAuth }) {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="mt-1 rounded-full bg-green-500 hover:bg-green-400 text-white font-semibold py-2 text-sm border border-green-700 disabled:opacity-60 transition-colors"
+                        className="cursor-pointer disabled:cursor-not-allowed mt-1 rounded-full bg-green-500 hover:bg-green-400 text-white font-semibold py-2 text-sm border border-green-700 disabled:opacity-60 transition-colors"
                     >
                         {loading ? '…' : mode === 'login' ? 'Sign In' : 'Create Account'}
                     </button>
