@@ -63,11 +63,11 @@ const Footer = () => {
           <ul className="space-y-3 text-sm">
             <li className="flex items-center gap-3">
               <MapPin size={18} className="text-blue-500 shrink-0" />
-              <span>123 Innovation Way, Tech District</span>
+              <span>L-123 Parul University, Vadodara</span>
             </li>
             <li className="flex items-center gap-3">
               <Phone size={18} className="text-blue-500 shrink-0" />
-              <span>+1 (555) 019-2834</span>
+              <span>+91 555019-2834</span>
             </li>
             <li className="flex items-center gap-3">
               <Mail size={18} className="text-blue-500 shrink-0" />
