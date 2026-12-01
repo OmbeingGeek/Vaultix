@@ -63,7 +63,6 @@ export function evaluatePasswordStrength(password, { site = '', username = '' } 
 
     const len = password.length;
     const lower = password.toLowerCase();
-    const normed = normalizeLeet(password);
 
     // ── 1. Length ────────────────────────────────────────────────────────────
     if (len >= 16) score += 3;

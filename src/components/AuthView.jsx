@@ -1,16 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
-import { toast, Bounce } from 'react-toastify';
 import PasswordInput from './PasswordInput';
+import { notify } from '../utils/notify';
 
 const API = 'http://localhost:3000/api/auth';
-
-const notify = (msg, type = 'dark') =>
-    toast(msg, {
-        position: 'top-right', autoClose: 4000, hideProgressBar: false,
-        closeOnClick: true, pauseOnHover: true, draggable: true,
-        theme: type, transition: Bounce,
-    });
 
 /**
  * AuthView — full-page sign-in / register screen.
@@ -29,7 +22,7 @@ export default function AuthView({ onAuth }) {
     async function handleSubmit(e) {
         e.preventDefault();
         if (!email || !password || (mode === 'register' && !name)) {
-            notify('⚠️ Please fill in all fields', 'light');
+            notify('⚠️ Please fill in all fields', { theme: 'light' });
             return;
         }
         setLoading(true);
@@ -45,12 +38,12 @@ export default function AuthView({ onAuth }) {
                 body:        JSON.stringify(body),
             });
             const data = await res.json();
-            if (!res.ok) { notify(`❌ ${data.error}`, 'light'); return; }
+            if (!res.ok) { notify(`❌ ${data.error}`, { theme: 'light' }); return; }
             notify(`✅ Welcome, ${data.user.name}!`);
             reset();
             onAuth(data.user);
         } catch {
-            notify('❌ Could not reach the server', 'light');
+            notify('❌ Could not reach the server', { theme: 'light' });
         } finally {
             setLoading(false);
         }
@@ -66,11 +59,11 @@ export default function AuthView({ onAuth }) {
                 body:        JSON.stringify({ credential: credentialResponse.credential }),
             });
             const data = await res.json();
-            if (!res.ok) { notify(`❌ ${data.error}`, 'light'); return; }
+            if (!res.ok) { notify(`❌ ${data.error}`, { theme: 'light' }); return; }
             notify(`✅ Welcome, ${data.user.name}!`);
             onAuth(data.user);
         } catch {
-            notify('❌ Google sign-in failed', 'light');
+            notify('❌ Google sign-in failed', { theme: 'light' });
         } finally {
             setLoading(false);
         }
@@ -154,7 +147,7 @@ export default function AuthView({ onAuth }) {
                 <div className="flex justify-center">
                     <GoogleLogin
                         onSuccess={handleGoogle}
-                        onError={() => notify('❌ Google sign-in cancelled', 'light')}
+                        onError={() => notify('❌ Google sign-in cancelled', { theme: 'light' })}
                         theme="outline"
                         shape="pill"
                         text={mode === 'register' ? 'signup_with' : 'signin_with'}

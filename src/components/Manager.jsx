@@ -1,5 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { toast, Bounce } from 'react-toastify';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
 import PasswordGeneratorBar from './PasswordGeneratorBar';
@@ -7,6 +6,7 @@ import PasswordInput        from './PasswordInput';
 import StrengthBadge        from './StrengthBadge';
 import VaultSearchBar       from './VaultSearchBar';
 import PasswordTable        from './PasswordTable';
+import { notify }           from '../utils/notify';
 import {
     deriveVaultKey,
     encryptVaultPassword,
@@ -18,14 +18,6 @@ import {
 } from '../utils/vaultCrypto';
 
 const API = 'http://localhost:3000/api/passwords';
-
-// ── Toast helper ──────────────────────────────────────────────────────────────
-const notify = (msg) =>
-    toast(msg, {
-        position: 'top-right', autoClose: 5000, hideProgressBar: false,
-        closeOnClick: true, pauseOnHover: true, draggable: true,
-        theme: 'dark', transition: Bounce,
-    });
 
 // ── Authenticated fetch — auto-redirects on 401 ───────────────────────────────
 async function apiFetch(url, options = {}, onUnauthorized) {
@@ -74,9 +66,6 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
 
     const isFirstTimeSetup = !user?.vaultCanary;
 
-    // ── Generator state ───────────────────────────────────────────────────────
-    const [generatedPwd, setGeneratedPwd] = useState('');
-
     // ── Search state (never logged / never in URL) ────────────────────────────
     const [searchQuery,    setSearchQuery]    = useState('');
     const [matchPasswords, setMatchPasswords] = useState(false);
@@ -86,7 +75,6 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
         setRawEntries(prev => { prev.forEach(zeroOutEntry); return []; });
         setPasswordArray(prev => { prev.forEach(zeroOutEntry); return []; });
         setform({ site: '', username: '', password: '' });
-        setGeneratedPwd('');
         setSearchQuery('');
         setMatchPasswords(false);
         setVaultKey(null);
@@ -151,16 +139,18 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
     }, [rawEntries, vaultKey]);
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Backend helpers
+    // Backend fetch
     // ─────────────────────────────────────────────────────────────────────────
-    const getPasswords = useCallback(async () => {
-        const res = await apiFetch(API, {}, handleUnauthorized);
-        if (!res) return;
-        const data = await res.json();
-        setRawEntries(data);
+    useEffect(() => {
+        let active = true;
+        (async () => {
+            const res = await apiFetch(API, {}, handleUnauthorized);
+            if (!res || !active) return;
+            const data = await res.json();
+            if (active) setRawEntries(data);
+        })();
+        return () => { active = false; };
     }, [handleUnauthorized]);
-
-    useEffect(() => { getPasswords(); }, [getPasswords]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Vault unlock / lock handlers
@@ -222,7 +212,6 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
         setUnlockInput('');
         setConfirmUnlockInput('');
         setform(f => ({ ...f, password: '' }));
-        setGeneratedPwd('');
         notify('🔒 Vault locked');
     };
 
@@ -234,32 +223,21 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
 
     const handleGenerate = (pwd) => {
         setform(f => ({ ...f, password: pwd }));
-        setGeneratedPwd(pwd);
     };
 
-    const handleClear = () => {
+    const clearPasswordField = (resetAll = false) => {
         if (form.password) {
             const scratch = new TextEncoder().encode(form.password);
             wipeBuffer(scratch);
         }
-        setform(f => ({ ...f, password: '' }));
-        setGeneratedPwd('');
+        setform(prev => (resetAll ? { site: '', username: '', password: '' } : { ...prev, password: '' }));
         if (passwordRef.current) {
             passwordRef.current.value = '';
         }
     };
 
-    const resetFormToBlank = () => {
-        if (form.password) {
-            const scratch = new TextEncoder().encode(form.password);
-            wipeBuffer(scratch);
-        }
-        setform({ site: '', username: '', password: '' });
-        setGeneratedPwd('');
-        if (passwordRef.current) {
-            passwordRef.current.value = '';
-        }
-    };
+    const handleClear      = () => clearPasswordField(false);
+    const resetFormToBlank = () => clearPasswordField(true);
 
     // ─────────────────────────────────────────────────────────────────────────
     // CRUD — encrypts with AES-GCM when vaultKey is unlocked
@@ -337,7 +315,6 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
         const entry = passwordArray.find(i => i.id === id);
         if (!entry || entry.locked) return;
         setform({ site: entry.site, username: entry.username, password: entry.password, id });
-        setGeneratedPwd('');
     };
 
     const cancelEdit = () => resetFormToBlank();

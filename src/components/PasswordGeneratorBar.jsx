@@ -1,6 +1,5 @@
-import React from 'react';
 import { generatePassword } from '../utils/passwordCrypto';
-import { toast, Bounce } from 'react-toastify';
+import { notify } from '../utils/notify';
 
 /**
  * PasswordGeneratorBar
@@ -27,16 +26,7 @@ export default function PasswordGeneratorBar({
     const handleCopy = () => {
         if (!hasPassword) return;
         navigator.clipboard.writeText(currentPassword);
-        toast('🔑 Password copied!', {
-            position: 'top-right',
-            autoClose: 3000,
-            hideProgressBar: false,
-            closeOnClick: true,
-            pauseOnHover: true,
-            draggable: true,
-            theme: 'dark',
-            transition: Bounce,
-        });
+        notify('🔑 Password copied!', { autoClose: 3000 });
     };
 
     const handleClear = () => {

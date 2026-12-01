@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useEffect } from 'react';
+import { forwardRef, useState, useEffect } from 'react';
 
 /**
  * Reusable password input with an accessible eye / eye-off visibility toggle.

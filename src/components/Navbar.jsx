@@ -1,12 +1,5 @@
-import React from 'react';
 import { googleLogout } from '@react-oauth/google';
-import { toast, Bounce } from 'react-toastify';
-
-const notify = (msg) =>
-    toast(msg, {
-        position: 'top-right', autoClose: 3000, hideProgressBar: true,
-        closeOnClick: true, theme: 'dark', transition: Bounce,
-    });
+import { notify } from '../utils/notify';
 
 /**
  * Navbar
@@ -29,7 +22,7 @@ const Navbar = ({ user, onLogout }) => {
         googleLogout();
 
         // 3. Tell App to wipe all in-memory state and show AuthView
-        notify('👋 Signed out successfully');
+        notify('👋 Signed out successfully', { autoClose: 3000, hideProgressBar: true });
         onLogout();
     };
 

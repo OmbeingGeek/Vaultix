@@ -1,4 +1,3 @@
-import React from 'react';
 import StrengthBadge from './StrengthBadge';
 
 /**
