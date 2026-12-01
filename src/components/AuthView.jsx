@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import PasswordInput from './PasswordInput';
 import { notify } from '../utils/notify';
+import { apiUrl } from '../utils/api';
 
-const API = 'http://localhost:3000/api/auth';
+const API = apiUrl('/api/auth');
 
 /**
  * AuthView — full-page sign-in / register screen.

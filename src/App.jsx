@@ -6,6 +6,7 @@ import Navbar   from './components/Navbar';
 import Manager  from './components/Manager';
 import Footer   from './components/Footer';
 import AuthView from './components/AuthView';
+import { apiUrl } from './utils/api';
 
 function App() {
     const [user, setUser]               = useState(null);   // null = not authenticated
@@ -15,7 +16,7 @@ function App() {
         let active = true;
         (async () => {
             try {
-                const res = await fetch('http://localhost:3000/api/auth/me', {
+                const res = await fetch(apiUrl('/api/auth/me'), {
                     credentials: 'include',
                 });
                 if (res.ok) {

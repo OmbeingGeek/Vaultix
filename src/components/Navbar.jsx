@@ -1,5 +1,6 @@
 import { googleLogout } from '@react-oauth/google';
 import { notify } from '../utils/notify';
+import { apiUrl } from '../utils/api';
 
 /**
  * Navbar
@@ -12,7 +13,7 @@ const Navbar = ({ user, onLogout }) => {
     const handleLogout = async () => {
         try {
             // 1. Clear the HttpOnly cookie server-side
-            await fetch('http://localhost:3000/api/auth/logout', {
+            await fetch(apiUrl('/api/auth/logout'), {
                 method:      'POST',
                 credentials: 'include',
             });

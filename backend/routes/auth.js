@@ -19,10 +19,12 @@ async function ensureKdfSalt(users, user) {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+const isProd = process.env.NODE_ENV === 'production';
+
 const COOKIE_OPTS = {
     httpOnly:  true,
-    sameSite:  'lax',           // 'none' + secure:true if you serve over HTTPS
-    secure:    process.env.NODE_ENV === 'production',
+    sameSite:  isProd ? 'none' : 'lax',
+    secure:    isProd,
     maxAge:    7 * 24 * 60 * 60 * 1000,  // 7 days
     path:      '/',
 };

@@ -7,6 +7,7 @@ import StrengthBadge        from './StrengthBadge';
 import VaultSearchBar       from './VaultSearchBar';
 import PasswordTable        from './PasswordTable';
 import { notify }           from '../utils/notify';
+import { apiUrl }           from '../utils/api';
 import {
     deriveVaultKey,
     encryptVaultPassword,
@@ -17,7 +18,7 @@ import {
     wipeBuffer,
 } from '../utils/vaultCrypto';
 
-const API = 'http://localhost:3000/api/passwords';
+const API = apiUrl('/api/passwords');
 
 // ── Authenticated fetch — auto-redirects on 401 ───────────────────────────────
 async function apiFetch(url, options = {}, onUnauthorized) {
@@ -180,7 +181,7 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
                 }
             } else {
                 const canary = await createVaultCanary(key);
-                const res = await apiFetch('http://localhost:3000/api/auth/vault-canary', {
+                const res = await apiFetch(apiUrl('/api/auth/vault-canary'), {
                     method:  'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body:    JSON.stringify({ vaultCanary: canary }),

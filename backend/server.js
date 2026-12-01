@@ -11,9 +11,24 @@ const passwordRoutes  = require('./routes/passwords');
 const app  = express();
 const PORT = process.env.PORT || 3000;
 
-// ── CORS — allow the React dev server to send cookies ─────────────────────────
+if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+}
+
+// ── CORS — support comma-separated CLIENT_URL origins with credentials ────────
+const rawOrigins = process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const allowedOrigins = rawOrigins
+    .split(',')
+    .map(origin => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
 app.use(cors({
-    origin:      process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+            return callback(null, true);
+        }
+        return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,                       // required for HttpOnly cookies
 }));
 
@@ -36,6 +51,9 @@ async function start() {
     app.locals.db = db;
 
     // ── Routes ────────────────────────────────────────────────────────────────
+    app.get('/api/health', (_req, res) => {
+        res.json({ status: 'ok' });
+    });
     app.use('/api/auth',      authRoutes);
     app.use('/api/passwords', passwordRoutes);
 
