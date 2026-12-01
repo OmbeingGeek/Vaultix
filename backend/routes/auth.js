@@ -1,9 +1,21 @@
+const crypto   = require('crypto');
 const express  = require('express');
 const bcrypt   = require('bcryptjs');
 const jwt      = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 
 const router = express.Router();
+
+function generateKdfSalt() {
+    return crypto.randomBytes(16).toString('base64');
+}
+
+async function ensureKdfSalt(users, user) {
+    if (user.kdfSalt) return user.kdfSalt;
+    const kdfSalt = generateKdfSalt();
+    await users.updateOne({ _id: user._id }, { $set: { kdfSalt } });
+    return kdfSalt;
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -21,6 +33,26 @@ function issueToken(res, userId) {
     });
     res.cookie('authToken', token, COOKIE_OPTS);
     return token;
+}
+
+function formatUser(user, kdfSalt) {
+    return {
+        id:          user._id,
+        email:       user.email,
+        name:        user.name,
+        kdfSalt,
+        vaultCanary: user.vaultCanary ?? null,
+    };
+}
+
+function isValidVaultCanary(canary) {
+    return Boolean(
+        canary &&
+        typeof canary === 'object' &&
+        typeof canary.ciphertext === 'string' && canary.ciphertext.length > 0 &&
+        typeof canary.iv === 'string' && canary.iv.length > 0 &&
+        canary.alg === 'AES-GCM'
+    );
 }
 
 function getCollection(req) {
@@ -43,17 +75,22 @@ router.post('/register', async (req, res) => {
         return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const hash = await bcrypt.hash(password, 12);
+    const hash    = await bcrypt.hash(password, 12);
+    const kdfSalt = generateKdfSalt();
     const { insertedId } = await users.insertOne({
         email:        email.toLowerCase(),
         name,
         passwordHash: hash,
+        kdfSalt,
+        vaultCanary:  null,
         provider:     'local',
         createdAt:    new Date(),
     });
 
     issueToken(res, insertedId);
-    res.status(201).json({ user: { id: insertedId, email: email.toLowerCase(), name } });
+    res.status(201).json({
+        user: formatUser({ _id: insertedId, email: email.toLowerCase(), name, vaultCanary: null }, kdfSalt),
+    });
 });
 
 // ── POST /api/auth/login ──────────────────────────────────────────────────────
@@ -74,8 +111,9 @@ router.post('/login', async (req, res) => {
         return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    const kdfSalt = await ensureKdfSalt(users, user);
     issueToken(res, user._id);
-    res.json({ user: { id: user._id, email: user.email, name: user.name } });
+    res.json({ user: formatUser(user, kdfSalt) });
 });
 
 // ── POST /api/auth/google ─────────────────────────────────────────────────────
@@ -104,26 +142,28 @@ router.post('/google', async (req, res) => {
     let user = await users.findOne({ email: email.toLowerCase() });
     if (!user) {
         const { insertedId } = await users.insertOne({
-            email:     email.toLowerCase(),
+            email:       email.toLowerCase(),
             name,
             googleId,
-            provider:  'google',
-            createdAt: new Date(),
+            vaultCanary: null,
+            provider:    'google',
+            createdAt:   new Date(),
         });
-        user = { _id: insertedId, email: email.toLowerCase(), name };
+        user = { _id: insertedId, email: email.toLowerCase(), name, vaultCanary: null };
     } else if (!user.googleId) {
         // Link Google to existing local account
         await users.updateOne({ _id: user._id }, { $set: { googleId, provider: 'google_linked' } });
     }
 
+    const kdfSalt = await ensureKdfSalt(users, user);
     issueToken(res, user._id);
-    res.json({ user: { id: user._id, email: user.email, name: user.name } });
+    res.json({ user: formatUser(user, kdfSalt) });
 });
 
 // ── POST /api/auth/logout ─────────────────────────────────────────────────────
 router.post('/logout', (_req, res) => {
-    // Clear the cookie by using the exact same path/options with maxAge 0
-    res.clearCookie('authToken', { ...COOKIE_OPTS, maxAge: 0 });
+    const { httpOnly, sameSite, secure, path } = COOKIE_OPTS;
+    res.clearCookie('authToken', { httpOnly, sameSite, secure, path });
     res.json({ ok: true });
 });
 
@@ -131,11 +171,54 @@ router.post('/logout', (_req, res) => {
 // Let the frontend re-hydrate user info after a page refresh.
 const authenticate = require('../middleware/authenticate');
 router.get('/me', authenticate, async (req, res) => {
-    const { ObjectId } = require('mongodb');
-    const users = getCollection(req);
-    const user  = await users.findOne({ _id: new ObjectId(req.userId) }, { projection: { passwordHash: 0 } });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({ user: { id: user._id, email: user.email, name: user.name } });
+    try {
+        const { ObjectId } = require('mongodb');
+        const users = getCollection(req);
+        const user  = await users.findOne(
+            { _id: new ObjectId(req.userId) },
+            { projection: { passwordHash: 0 } }
+        );
+        if (!user) return res.status(401).json({ error: 'User not found' });
+        const kdfSalt = await ensureKdfSalt(users, user);
+        res.json({ user: formatUser(user, kdfSalt) });
+    } catch {
+        return res.status(401).json({ error: 'Invalid session' });
+    }
+});
+
+// ── PUT /api/auth/vault-canary ────────────────────────────────────────────────
+// Saves the user's encrypted vaultCanary only when it is not yet set.
+router.put('/vault-canary', authenticate, async (req, res) => {
+    const { vaultCanary } = req.body;
+    if (!isValidVaultCanary(vaultCanary)) {
+        return res.status(400).json({ error: 'Valid AES-GCM vaultCanary payload is required' });
+    }
+
+    const cleanCanary = {
+        ciphertext: vaultCanary.ciphertext,
+        iv:         vaultCanary.iv,
+        alg:        'AES-GCM',
+    };
+
+    try {
+        const { ObjectId } = require('mongodb');
+        const users = getCollection(req);
+        const result = await users.updateOne(
+            {
+                _id: new ObjectId(req.userId),
+                $or: [{ vaultCanary: null }, { vaultCanary: { $exists: false } }],
+            },
+            { $set: { vaultCanary: cleanCanary } }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(409).json({ error: 'Vault canary is already set' });
+        }
+
+        res.json({ vaultCanary: cleanCanary });
+    } catch {
+        return res.status(401).json({ error: 'Invalid session' });
+    }
 });
 
 module.exports = router;

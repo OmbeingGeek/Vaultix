@@ -64,32 +64,42 @@ export default function PasswordTable({ entries, onCopy, onEdit, onDelete, editi
                                 </div>
                             </td>
 
-                            {/* Password (masked) */}
+                            {/* Password (masked or locked) */}
                             <td className="px-3 py-1.5 max-w-[140px]">
                                 <div className="flex items-center gap-1">
-                                    <span className="font-mono tracking-widest text-gray-500">
-                                        {'•'.repeat(Math.min(item.password.length, 12))}
-                                    </span>
-                                    <CopyIcon onClick={() => onCopy(item.password)} title="Copy password" />
+                                    {item.locked ? (
+                                        <span className="text-xs text-amber-700 font-medium">
+                                            {item.decryptError ? '⚠️ Wrong key' : '🔒 Locked'}
+                                        </span>
+                                    ) : (
+                                        <>
+                                            <span className="font-mono tracking-widest text-gray-500">
+                                                {'•'.repeat(Math.min((item.password || '').length, 12))}
+                                            </span>
+                                            <CopyIcon onClick={() => onCopy(item.password)} title="Copy password" />
+                                        </>
+                                    )}
                                 </div>
                             </td>
 
                             {/* Strength */}
                             <td className="px-3 py-1.5 text-center">
-                                <StrengthBadge
-                                    password={item.password}
-                                    site={item.site}
-                                    username={item.username}
-                                />
+                                {!item.locked && (
+                                    <StrengthBadge
+                                        password={item.password}
+                                        site={item.site}
+                                        username={item.username}
+                                    />
+                                )}
                             </td>
 
                             {/* Actions */}
                             <td className="px-3 py-1.5 text-center whitespace-nowrap">
-                                {/* Edit — dimmed while this row is being edited */}
+                                {/* Edit — dimmed while this row is being edited or locked */}
                                 <span
-                                    className={`mx-1 inline-flex ${isEditing ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
-                                    onClick={() => !isEditing && onEdit(item.id)}
-                                    title={isEditing ? 'Currently editing…' : 'Edit'}
+                                    className={`mx-1 inline-flex ${isEditing || item.locked ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
+                                    onClick={() => !isEditing && !item.locked && onEdit(item.id)}
+                                    title={item.locked ? 'Unlock vault to edit' : isEditing ? 'Currently editing…' : 'Edit'}
                                 >
                                     <lord-icon
                                         src="https://cdn.lordicon.com/gwlusjdu.json"

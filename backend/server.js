@@ -39,11 +39,9 @@ async function start() {
     app.use('/api/auth',      authRoutes);
     app.use('/api/passwords', passwordRoutes);
 
-    // Legacy root routes kept for backwards-compat during transition
-    // (can be removed once frontend is fully updated)
-    app.get('/', async (_req, res) => {
-        const all = await db.collection('passwords').find({}).toArray();
-        res.json(all);
+    // Safe healthcheck (all vault data is strictly scoped under /api/passwords)
+    app.get('/', (_req, res) => {
+        res.json({ ok: true, service: 'vaultix-api' });
     });
 
     app.listen(PORT, () =>

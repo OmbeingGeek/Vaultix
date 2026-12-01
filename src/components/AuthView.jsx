@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { toast, Bounce } from 'react-toastify';
+import PasswordInput from './PasswordInput';
 
 const API = 'http://localhost:3000/api/auth';
 
@@ -126,8 +127,7 @@ export default function AuthView({ onAuth }) {
                         className={inputCls}
                         autoComplete="email"
                     />
-                    <input
-                        type="password"
+                    <PasswordInput
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         placeholder="Password"
