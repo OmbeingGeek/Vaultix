@@ -1,9 +1,9 @@
 require('dotenv').config();
 
-const express      = require('express');
+const express         = require('express');
 const { MongoClient } = require('mongodb');
-const cors         = require('cors');
-const cookieParser = require('cookie-parser');
+const cors            = require('cors');
+const cookieParser    = require('cookie-parser');
 
 const authRoutes      = require('./routes/auth');
 const passwordRoutes  = require('./routes/passwords');
@@ -35,39 +35,68 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
-// ── MongoDB connection ─────────────────────────────────────────────────────────
+// ── MongoDB connection (cached across serverless invocations) ─────────────────
 const client = new MongoClient(process.env.MONGODB_URI || 'mongodb://localhost:27017');
+let cachedDb = null;
+let connectPromise = null;
 
-async function start() {
-    await client.connect();
-    const db = client.db('vaultix');
-    console.log('✅ Connected to MongoDB');
-
-    // Indexes — safe to call repeatedly (idempotent)
-    await db.collection('users').createIndex({ email: 1 }, { unique: true });
-    await db.collection('passwords').createIndex({ userId: 1 });
-
-    // Expose db to route handlers via app.locals
-    app.locals.db = db;
-
-    // ── Routes ────────────────────────────────────────────────────────────────
-    app.get('/api/health', (_req, res) => {
-        res.json({ status: 'ok' });
-    });
-    app.use('/api/auth',      authRoutes);
-    app.use('/api/passwords', passwordRoutes);
-
-    // Safe healthcheck (all vault data is strictly scoped under /api/passwords)
-    app.get('/', (_req, res) => {
-        res.json({ ok: true, service: 'vaultix-api' });
-    });
-
-    app.listen(PORT, () =>
-        console.log(`🚀 VaultIX backend running on http://localhost:${PORT}`)
-    );
+async function connectToDatabase() {
+    if (cachedDb) return cachedDb;
+    if (!connectPromise) {
+        connectPromise = (async () => {
+            await client.connect();
+            const db = client.db('vaultix');
+            // Indexes — safe to call repeatedly (idempotent)
+            await db.collection('users').createIndex({ email: 1 }, { unique: true });
+            await db.collection('passwords').createIndex({ userId: 1 });
+            cachedDb = db;
+            app.locals.db = db;
+            return db;
+        })().catch(err => {
+            connectPromise = null;
+            throw err;
+        });
+    }
+    return connectPromise;
 }
 
-start().catch(err => {
-    console.error('Failed to start server:', err);
-    process.exit(1);
+// ── Routes ────────────────────────────────────────────────────────────────────
+app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
 });
+
+app.get('/', (_req, res) => {
+    res.json({ ok: true, service: 'vaultix-api' });
+});
+
+async function ensureDb(_req, res, next) {
+    try {
+        if (!app.locals.db) {
+            await connectToDatabase();
+        }
+        next();
+    } catch (err) {
+        console.error('MongoDB connection error:', err);
+        res.status(500).json({ error: 'Database connection failed' });
+    }
+}
+
+app.use('/api/auth',      ensureDb, authRoutes);
+app.use('/api/passwords', ensureDb, passwordRoutes);
+
+// ── Local dev server (skipped when imported by Vercel) ────────────────────────
+if (require.main === module) {
+    connectToDatabase()
+        .then(() => {
+            console.log('✅ Connected to MongoDB');
+            app.listen(PORT, () =>
+                console.log(`🚀 VaultIX backend running on http://localhost:${PORT}`)
+            );
+        })
+        .catch(err => {
+            console.error('Failed to start server:', err);
+            process.exit(1);
+        });
+}
+
+module.exports = app;
