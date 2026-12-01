@@ -16,11 +16,17 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // ── CORS — support comma-separated CLIENT_URL origins with credentials ────────
-const rawOrigins = process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173';
-const allowedOrigins = rawOrigins
-    .split(',')
-    .map(origin => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
+const rawOrigins = process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '';
+const allowedOrigins = [
+    ...new Set([
+        'http://localhost:5173',
+        'https://vaultix-rosy.vercel.app',
+        ...rawOrigins
+            .split(',')
+            .map(origin => origin.trim().replace(/\/+$/, ''))
+            .filter(Boolean),
+    ]),
+];
 
 app.use(cors({
     origin(origin, callback) {
