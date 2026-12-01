@@ -1,4 +1,4 @@
-const rawBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const rawBaseUrl = import.meta.env.VITE_API_URL || 'https://vaultix-backend-rho.vercel.app';
 
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 
