@@ -8,6 +8,7 @@ import VaultSearchBar       from './VaultSearchBar';
 import PasswordTable        from './PasswordTable';
 import { notify }           from '../utils/notify';
 import { apiUrl }           from '../utils/api';
+import { copyWithAutoClear, clearClipboardTimer } from '../utils/autoClearClipboard';
 import {
     deriveVaultKey,
     encryptVaultPassword,
@@ -99,6 +100,7 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
 
     useEffect(() => {
         return () => {
+            clearClipboardTimer();
             const { rawEntries: raw, passwordArray: dec, form: f } = secretsRef.current;
             raw.forEach(zeroOutEntry);
             dec.forEach(zeroOutEntry);
@@ -245,7 +247,7 @@ const Manager = ({ user, onUserUpdate, onLogout }) => {
     // ─────────────────────────────────────────────────────────────────────────
     const copyText = (text) => {
         if (!text) return;
-        navigator.clipboard.writeText(text);
+        copyWithAutoClear(text);
         notify('🚀 Copied to clipboard!');
     };
 

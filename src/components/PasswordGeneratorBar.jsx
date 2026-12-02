@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { generatePassword } from '../utils/passwordCrypto';
 import { notify } from '../utils/notify';
+import { copyWithAutoClear, clearClipboardTimer } from '../utils/autoClearClipboard';
 
 /**
  * PasswordGeneratorBar
@@ -18,6 +20,8 @@ export default function PasswordGeneratorBar({
     currentPassword,
     length = 10,
 }) {
+    useEffect(() => () => clearClipboardTimer(), []);
+
     const handleGenerate = () => {
         const pwd = generatePassword(length);
         onGenerate(pwd);
@@ -25,7 +29,7 @@ export default function PasswordGeneratorBar({
 
     const handleCopy = () => {
         if (!hasPassword) return;
-        navigator.clipboard.writeText(currentPassword);
+        copyWithAutoClear(currentPassword);
         notify('🔑 Password copied!', { autoClose: 3000 });
     };
 
